@@ -1,4 +1,4 @@
-.PHONY: master alt_master commands_normaliser position_zed guided_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz
+.PHONY: master alt_master commands_normaliser position_zed guided_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz up down zenoh-logs zenoh-status mira-perception mira-controls build-perception build-controls build-all clean-dual docker-build-perception docker-build-controls docker-build-all build-docker-container
 
 export FORCE_COLOR=1
 export RCUTILS_COLORIZED_OUTPUT=1
@@ -50,9 +50,7 @@ docker-ensure:
 docker-x11:
 	xhost +local:docker || true
 
-build-docker-container: docker-ensure
-	$(info Building Docker container...)
-	@docker compose build mira
+build-docker-container: docker-build-all
 
 docker-fix-perms:
 	@python3 mira.py docker-fix-perms
@@ -147,6 +145,7 @@ clean:
 
 PERCEPTION_PACKAGES = custom_msgs utils vision_boundingbox mira2_perception
 CONTROLS_PACKAGES   = custom_msgs control_utils mira2_actions mira2_control_master mira2_path_planning mira2_pid_control mira2_rov
+COMPETITION        ?=
 
 docker-build-perception:
 	docker compose build mira-perception
@@ -156,23 +155,67 @@ docker-build-controls:
 
 docker-build-all: docker-build-perception docker-build-controls
 
+# Start both Zenoh bridges + persistent perception & controls containers
+up:
+	xhost +local:docker || true
+	docker compose up -d
+
+# Stop bridges and containers cleanly
+down:
+	docker compose down
+
+# Inspect Zenoh bridge logs & active bridged routes
+zenoh-logs:
+	docker compose logs -f zenoh-controls zenoh-perception
+
+zenoh-status:
+	@echo "=== Controls bridge (Domain 20, :8020) routes ==="
+	@curl -s http://127.0.0.1:8020/@/local/ros2/route/** | python3 -m json.tool || true
+	@echo "=== Perception bridge (Domain 10, :8002) routes ==="
+	@curl -s http://127.0.0.1:8002/@/local/ros2/route/** | python3 -m json.tool || true
+
+# Isolated builds: --no-deps avoids touching bridges; --entrypoint "" avoids sourcing stale overlays
 build-perception:
-	docker compose run --rm mira-perception bash -c "colcon build --build-base build_perception --install-base install_perception --packages-up-to $(PERCEPTION_PACKAGES)"
+	docker compose run --rm --no-deps --entrypoint "" mira-perception \
+		bash -c "unset VIRTUAL_ENV PYTHONHOME ROS_LOCALHOST_ONLY && \
+		source /opt/ros/humble/setup.bash && \
+		colcon --log-base log_perception build \
+			--build-base build_perception \
+			--install-base install_perception \
+			--packages-skip cv_bridge \
+			--packages-up-to $(PERCEPTION_PACKAGES) \
+			--cmake-args -GNinja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache"
 
 build-controls:
-	docker compose run --rm mira-controls bash -c "colcon build --build-base build_controls --install-base install_controls --packages-up-to $(CONTROLS_PACKAGES)"
+	docker compose run --rm --no-deps --entrypoint "" -e COMPETITION=$(COMPETITION) mira-controls \
+		bash -c "unset VIRTUAL_ENV PYTHONHOME ROS_LOCALHOST_ONLY && \
+		source /opt/ros/jazzy/setup.bash && \
+		colcon --log-base log_controls build \
+			--build-base build_controls \
+			--install-base install_controls \
+			--packages-up-to $(CONTROLS_PACKAGES) \
+			--cmake-args -GNinja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+			-DCMAKE_EXE_LINKER_FLAGS=-fuse-ld=lld -DCMAKE_SHARED_LINKER_FLAGS=-fuse-ld=lld"
 
 build-all: build-perception build-controls
 
+# Open interactive shells into the persistent containers (safe to open multiple terminals!)
 mira-perception:
 	xhost +local:docker || true
-	docker compose run --rm mira-perception
+	docker compose up -d zenoh-controls zenoh-perception mira-perception
+	docker compose exec mira-perception /workspace/docker/entrypoint_perception.sh bash
 
 mira-controls:
-	docker compose run --rm mira-controls
+	docker compose up -d zenoh-controls zenoh-perception mira-controls
+	docker compose exec mira-controls /workspace/docker/entrypoint_controls.sh bash
 
 clean-dual:
-	rm -rf build_perception install_perception log_perception build_controls install_controls log_controls
+	@if docker image inspect mira-controls:latest >/dev/null 2>&1; then \
+		docker compose run --rm --no-deps --entrypoint "" mira-controls \
+			rm -rf build_perception install_perception log_perception build_controls install_controls log_controls; \
+	else \
+		rm -rf build_perception install_perception log_perception build_controls install_controls log_controls; \
+	fi
 # Help target
 help:
 	$(info Available targets:)

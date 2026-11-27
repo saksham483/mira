@@ -15,6 +15,9 @@ log_perception/
 build_controls/
 install_controls/
 log_controls/
+logs/
+*.svo2
+*.engine
 
 # Ignore .venv
 .venv/

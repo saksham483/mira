@@ -1,7 +1,7 @@
 {
   "name": "Mira AUV (ROS2 Jazzy)",
   "dockerComposeFile": "../docker-compose.yml",
-  "service": "mira-nogpu",
+  "service": "mira-controls",
   "workspaceFolder": "/workspace",
   // Run install-deps on first container create
   // "onCreateCommand": "bash -c 'curl -LsSf https://astral.sh/uv/install.sh | sh && source /opt/ros/jazzy/setup.bash && make install-deps'",
@@ -35,7 +35,7 @@
             "path": "/bin/bash",
             "args": [
               "-c",
-              "source /opt/ros/jazzy/setup.bash && [ -f /workspace/install/setup.bash ] && source /workspace/install/setup.bash; exec bash"
+              "source /opt/ros/jazzy/setup.bash && [ -f /workspace/install_controls/setup.bash ] && source /workspace/install_controls/setup.bash; exec bash"
             ]
           }
         },
@@ -46,7 +46,7 @@
           "--clang-tidy",
           "--completion-style=detailed",
           "--header-insertion=iwyu",
-          "--compile-commands-dir=/workspace/build"
+          "--compile-commands-dir=/workspace/build_controls"
         ],
         // Disable the built-in IntelliSense provider in favour of clangd
         "C_Cpp.intelliSenseEngine": "disabled",
@@ -54,7 +54,7 @@
         "python.defaultInterpreterPath": "/workspace/.venv/bin/python3",
         "python.analysis.extraPaths": [
           "/opt/ros/jazzy/lib/python3.12/site-packages",
-          "/workspace/install/local_setup.py"
+          "/workspace/install_controls/local_setup.py"
         ],
         "[python]": {
           "editor.defaultFormatter": "charliermarsh.ruff",

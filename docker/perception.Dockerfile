@@ -2,9 +2,10 @@
 FROM stereolabs/zed:4.2-py-devel-l4t-r36.4
 
 ENV DEBIAN_FRONTEND=noninteractive
+ENV ROS_DISTRO=humble
 ENV RMW_IMPLEMENTATION=rmw_cyclonedds_cpp
 ENV ROS_DOMAIN_ID=10
-ENV ROS_LOCALHOST_ONLY=1
+ENV CYCLONEDDS_URI=file:///workspace/docker/cyclonedds_local.xml
 
 # Permanent library paths for CUDA 12.6, CUPTI, and cuDSS
 ENV LD_LIBRARY_PATH=/usr/lib/aarch64-linux-gnu/libcudss/12:/usr/local/cuda-12.6/lib64:/usr/local/cuda-12.6/extras/CUPTI/lib64:/usr/local/cuda/lib64:/usr/lib/aarch64-linux-gnu:${LD_LIBRARY_PATH}
@@ -15,7 +16,8 @@ WORKDIR /workspace
 RUN apt-get update && apt-get install --no-install-recommends -y curl wget gnupg lsb-release && \
     wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/arm64/cuda-keyring_1.1-1_all.deb -O /tmp/cuda-keyring.deb && \
     dpkg -i /tmp/cuda-keyring.deb && \
-    rm -f /tmp/cuda-keyring.deb
+    rm -f /tmp/cuda-keyring.deb && \
+    rm -rf /var/lib/apt/lists/*
 
 # 3. Add ROS 2 Humble APT repository
 RUN curl -sSL https://raw.githubusercontent.com/ros/rosdistro/master/ros.key -o /usr/share/keyrings/ros-archive-keyring.gpg && \
@@ -26,9 +28,12 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     build-essential \
     cmake \
     git \
+    lld \
     ninja-build \
+    ccache \
     unzip \
     pkg-config \
+    procps \
     python3-dev \
     libboost-dev \
     libboost-python-dev \
@@ -41,6 +46,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     ros-humble-vision-msgs \
     ros-humble-sensor-msgs \
     ros-humble-geometry-msgs \
+    ros-humble-nav-msgs \
     ros-humble-std-msgs \
     ros-humble-std-srvs \
     gstreamer1.0-plugins-base-apps \
@@ -58,10 +64,9 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
     python3-libnvinfer-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# 5. Fix cuDSS symlinks and refresh linker cache
+# 5. Fix cuDSS symlink and refresh linker cache
 RUN mkdir -p /usr/local/cuda/lib64 && \
     ln -sf /usr/lib/aarch64-linux-gnu/libcudss/12/libcudss.so.0 /usr/local/cuda/lib64/libcudss.so.0 && \
-    ln -sf /usr/lib/aarch64-linux-gnu/libcudss/12/libcudss.so.0 /usr/lib/aarch64-linux-gnu/libcudss.so.0 && \
     ldconfig
 
 # 6. Install Zenoh Bridge binary
@@ -73,7 +78,8 @@ RUN ARCH=$(uname -m) && \
     chmod +x /usr/local/bin/zenoh-bridge-ros2dds && \
     rm -f /tmp/zenoh.zip
 
-# 7. Install Python AI Stack (PyTorch cu126 + ONNX tools + Ultralytics)
+# 7. Install Python AI Stack (PyTorch cu126 + ONNX + Ultralytics)
+# Pin opencv-python<4.12 so pip never upgrades numpy to 2.x (which breaks pyzed & Humble cv_bridge)
 RUN pip3 install --no-cache-dir "setuptools==70.3.0" "packaging>=24.0" && \
     pip3 install --no-cache-dir \
     torch torchvision \
@@ -85,8 +91,10 @@ RUN pip3 install --no-cache-dir "setuptools==70.3.0" "packaging>=24.0" && \
     "onnx>=1.12.0,<2.0.0" \
     "onnxslim>=0.1.82" \
     "numpy==1.26.4" \
+    "opencv-python>=4.8.0,<4.12" \
     ultralytics \
-    scipy
+    scipy && \
+    python3 -c "import numpy, cv2, torch, ultralytics; assert numpy.__version__.startswith('1.26'), f'Bad numpy: {numpy.__version__}'"
 
 # 8. Entrypoint
 COPY docker/entrypoint_perception.sh /entrypoint.sh

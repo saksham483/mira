@@ -128,13 +128,13 @@ def has_cuda() -> bool:
 
 
 def get_docker_service() -> str:
-	"""Determine which Docker service to use based on CUDA availability."""
-	if has_cuda():
-		info("CUDA detected - using 'mira' service with GPU support")
-		return "mira"
-	else:
-		info("No CUDA detected - using 'mira-nogpu' service")
-		return "mira-nogpu"
+	"""Return the active Docker Compose service (override via MIRA_DOCKER_SERVICE)."""
+	override = os.environ.get("MIRA_DOCKER_SERVICE", "").strip()
+	if override:
+		info(f"Using '{override}' service (from MIRA_DOCKER_SERVICE)")
+		return override
+	info("Using 'mira-controls' service (set MIRA_DOCKER_SERVICE=mira-perception for perception)")
+	return "mira-controls"
 
 
 def ensure_docker_container():

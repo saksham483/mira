@@ -1,6 +1,13 @@
 build/
 install/
 log/
+build_perception/
+install_perception/
+log_perception/
+build_controls/
+install_controls/
+log_controls/
+logs/
 .venv/
 .cache/
 .git/
@@ -12,5 +19,9 @@ __pycache__/
 *.mov
 *.mp4
 *.mpg
+*.svo
+*.svo2
 *.pt
 *.onnx
+*.engine
+*.trt
