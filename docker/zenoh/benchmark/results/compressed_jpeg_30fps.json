@@ -1,0 +1,33 @@
+{
+  "topic": "/camera/image_compressed",
+  "mode": "compressed",
+  "frames_received": 300,
+  "frames_expected": 300,
+  "frames_sent_detected": 300,
+  "dropped_frames": 0,
+  "out_of_order_frames": 0,
+  "delivery_rate_percent": 100.0,
+  "duration_sec": 9.968,
+  "actual_fps": 30.1,
+  "total_mbytes": 4.12,
+  "payload_per_frame_kb": 14.05,
+  "throughput_mb_s": 0.41,
+  "throughput_mbps": 3.46,
+  "latency_ms": {
+    "min": 3.455,
+    "max": 13.445,
+    "mean": 5.271,
+    "median": 5.005,
+    "std_dev": 1.225,
+    "p90": 6.043,
+    "p95": 6.868,
+    "p99": 12.064
+  },
+  "inter_arrival_ms": {
+    "min": 28.02,
+    "max": 42.266,
+    "mean": 33.338,
+    "median": 33.318,
+    "std_dev": 0.998
+  }
+}

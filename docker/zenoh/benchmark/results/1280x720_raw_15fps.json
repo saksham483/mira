@@ -1,0 +1,33 @@
+{
+  "topic": "/camera/image_raw",
+  "mode": "raw",
+  "frames_received": 150,
+  "frames_expected": 150,
+  "frames_sent_detected": 150,
+  "dropped_frames": 0,
+  "out_of_order_frames": 0,
+  "delivery_rate_percent": 100.0,
+  "duration_sec": 9.931,
+  "actual_fps": 15.1,
+  "total_mbytes": 395.51,
+  "payload_per_frame_kb": 2700.0,
+  "throughput_mb_s": 39.83,
+  "throughput_mbps": 334.09,
+  "latency_ms": {
+    "min": 20.385,
+    "max": 34.325,
+    "mean": 25.082,
+    "median": 25.625,
+    "std_dev": 2.992,
+    "p90": 28.776,
+    "p95": 29.974,
+    "p99": 31.613
+  },
+  "inter_arrival_ms": {
+    "min": 55.448,
+    "max": 79.68,
+    "mean": 66.65,
+    "median": 66.403,
+    "std_dev": 5.185
+  }
+}
