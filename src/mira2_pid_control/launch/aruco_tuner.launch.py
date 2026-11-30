@@ -1,5 +1,8 @@
+# NOTE: mira2_perception/aruco_tracker.py has been removed and replaced by
+# pid_tuner_gui.py. Prefer `make tune-gui` (pid_tuner_gui.launch.py) instead.
+
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, LogInfo
 from launch.conditions import IfCondition
 from launch.substitutions import EqualsSubstitution, LaunchConfiguration
 from launch_ros.actions import Node
@@ -7,6 +10,10 @@ from launch_ros.actions import Node
 
 def generate_launch_description():
     return LaunchDescription([
+        LogInfo(
+            msg="WARNING: aruco_tracker.py was removed from mira2_perception; "
+                "use `make tune-gui` (pid_tuner_gui.launch.py) for ArUco PID tuning."
+        ),
 
         DeclareLaunchArgument(
             'target_id', default_value='0',

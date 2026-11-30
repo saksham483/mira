@@ -1,0 +1,75 @@
+{
+  mode: "router",
+  metadata: {
+    name: "mira_controls",
+  },
+  listen: {
+    // Listen on 0.0.0.0:7447 so topside tether and local bridges can both connect
+    endpoints: ["tcp/0.0.0.0:7447"],
+  },
+  // Disable all automatic discovery — only explicit loopback link allowed
+  scouting: {
+    multicast: { enabled: false },
+    gossip: { enabled: false },
+  },
+  plugins: {
+    // Localhost-only admin REST API for health & route inspection
+    rest: {
+      http_port: "127.0.0.1:8020",
+    },
+    ros2dds: {
+      nodename: "zenoh_bridge_controls",
+      domain: 20,
+      // Loopback isolation is handled cleanly via CYCLONEDDS_URI (docker/cyclonedds_local.xml)
+      ros_localhost_only: false,
+      // Never backpressure/stall DDS writers on congestion
+      reliable_routes_blocking: false,
+
+      // Real-time priority (1 = highest) + express (no batching delay) for vehicle state
+      pub_priorities: [
+        "/emergency_stop=1:express",
+        "/master/imu_ned=1:express",
+        "/master/telemetry=2:express",
+        "/controller/state=2:express",
+      ],
+
+      allow: {
+        // OUTBOUND (read-only to Zenoh / topside + perception)
+        publishers: [
+          "/master/telemetry",
+          "/master/commands",   // Read-only for topside monitoring (perception ignores it)
+          "/master/imu_ned",
+          "/master/depth",
+          "/master/heading",
+          "/controller/state",
+          "/emergency_stop",
+        ],
+        // INBOUND (Perception -> Controls; /master/commands is strictly excluded!)
+        subscribers: [
+          "/vision/detections",
+          "/vision/detections_3d",
+          "/vision/target_pose",
+          "/zed/pose",
+          "/zed/velocity",
+          "/zed/imu",
+          "/zed/floor_altitude",
+          "/zed/odom",
+          "/zed/zed_node/odom",
+          "/aruco/pose",
+          "/aruco/error",
+          "/dock_pose",
+          "/pipeline/offset",
+          "/pipeline/angle",
+          "/pipeline/markers",
+          "/valve/detection",
+          "/valve/pose",
+        ],
+        // Block cross-domain services/actions (also avoids Zenoh 1.1.1 issue #382)
+        service_servers: [],
+        service_clients: [],
+        action_servers: [],
+        action_clients: [],
+      },
+    },
+  },
+}

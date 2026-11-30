@@ -1,0 +1,93 @@
+{
+  mode: "router",
+  metadata: {
+    name: "mira_perception",
+  },
+  // Dedicated loopback port so it never collides with controls (7447)
+  listen: {
+    endpoints: ["tcp/127.0.0.1:7448"],
+  },
+  // Start-order independent: opens immediately and retries connecting in background
+  connect: {
+    timeout_ms: 0,
+    exit_on_failure: false,
+    endpoints: ["tcp/127.0.0.1:7447"],
+    retry: {
+      period_init_ms: 500,
+      period_max_ms: 2000,
+      period_increase_factor: 2,
+    },
+  },
+  scouting: {
+    multicast: { enabled: false },
+    gossip: { enabled: false },
+  },
+  plugins: {
+    rest: {
+      http_port: "127.0.0.1:8002",
+    },
+    ros2dds: {
+      nodename: "zenoh_bridge_perception",
+      domain: 10,
+      ros_localhost_only: false,
+      // CRITICAL for 60 FPS ZED: drop stale frames under congestion instead of blocking publisher
+      reliable_routes_blocking: false,
+
+      // Highest priority + zero-batching express lane for 60 FPS vision & VIO
+      pub_priorities: [
+        "/vision/target_pose=1:express",
+        "/vision/detections_3d=1:express",
+        "/vision/detections=1:express",
+        "/zed/velocity=1:express",
+        "/zed/pose=1:express",
+        "/zed/imu=2:express",
+        "/zed/floor_altitude=2:express",
+        "/zed/odom=1:express",
+        "/zed/zed_node/odom=1:express",
+        "/aruco/error=1:express",
+        "/aruco/pose=1:express",
+        "/dock_pose=1:express",
+        "/valve/pose=1:express",
+        "/pipeline/offset=1:express",
+        "/pipeline/angle=1:express",
+      ],
+
+      allow: {
+        // OUTBOUND: Perception (Domain 10) -> Controls (Domain 20)
+        // Perception CANNOT publish /master/commands, /controller/state, or /emergency_stop
+        publishers: [
+          "/vision/detections",
+          "/vision/detections_3d",
+          "/vision/target_pose",
+          "/zed/pose",
+          "/zed/velocity",
+          "/zed/imu",
+          "/zed/floor_altitude",
+          "/zed/odom",
+          "/zed/zed_node/odom",
+          "/aruco/pose",
+          "/aruco/error",
+          "/dock_pose",
+          "/pipeline/offset",
+          "/pipeline/angle",
+          "/pipeline/markers",
+          "/valve/detection",
+          "/valve/pose",
+        ],
+        // INBOUND: Controls (Domain 20) -> Perception (Domain 10)
+        subscribers: [
+          "/master/telemetry",
+          "/master/imu_ned",
+          "/master/depth",
+          "/master/heading",
+          "/controller/state",
+          "/emergency_stop",
+        ],
+        service_servers: [],
+        service_clients: [],
+        action_servers: [],
+        action_clients: [],
+      },
+    },
+  },
+}

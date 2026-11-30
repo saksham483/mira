@@ -24,15 +24,18 @@ if(BUILD_TESTING)
   ament_lint_auto_find_test_dependencies()
 endif()
 
-install(PROGRAMS scripts/aruco_tracker.py DESTINATION lib/${PROJECT_NAME} RENAME aruco_tracker)
 install(PROGRAMS scripts/zed_yolo_xyz.py DESTINATION lib/${PROJECT_NAME} RENAME zed_yolo_xyz)
 install(PROGRAMS scripts/zed_3d_bbox.py DESTINATION lib/${PROJECT_NAME} RENAME zed_3d_bbox)
+install(PROGRAMS scripts/zed_yolo_tracker.py DESTINATION lib/${PROJECT_NAME} RENAME zed_yolo_tracker)
+install(PROGRAMS scripts/svo_benchmark.py DESTINATION lib/${PROJECT_NAME} RENAME svo_benchmark)
+install(PROGRAMS scripts/pool_record.py DESTINATION lib/${PROJECT_NAME} RENAME pool_record)
+install(PROGRAMS scripts/zed_calibrate_underwater.py DESTINATION lib/${PROJECT_NAME} RENAME zed_calibrate_underwater)
 
-install(FILES
-  models/valve_v1/weights/best.pt
-  models/valve_v1/weights/best.onnx
-  DESTINATION share/${PROJECT_NAME}/models/valve_v1/weights
-)
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/models")
+  install(DIRECTORY models/
+    DESTINATION share/${PROJECT_NAME}/models
+  )
+endif()
 
 # Install launch files
 install(DIRECTORY launch/

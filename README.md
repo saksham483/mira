@@ -4,6 +4,9 @@
 The firmware for the Mira AUV
 Please refer to the repository Wiki for detailed usage instructions and documentation. The Wiki can be accessed from the tab near the Security section at the top of this page.
 
+> [!NOTE]
+> **New Dual-Docker (Humble Perception ↔ Zenoh ↔ Jazzy Controls) & ZED 2i Guide:** See [docker/README.md](docker/README.md) for full setup, pool operations, calibration, benchmarking, and debugging procedures.
+
 
 > [!IMPORTANT]
 > This software package is designed to run on ROS2 Jazzy which supports Ubuntu 24.04 LTS as Tier 1 and Ubuntu 22.04 as Tier 3
