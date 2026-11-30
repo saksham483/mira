@@ -1,4 +1,4 @@
-.PHONY: master alt_master commands_normaliser position_zed guided_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz up down zenoh-logs zenoh-status mira-perception mira-controls build-perception build-controls build-all clean-dual docker-build-perception docker-build-controls docker-build-all build-docker-container
+.PHONY: master alt_master commands_normaliser position_zed guided_master build source install-deps submodules update install-udev bs fix-vscode dashboard telemetry-viz up down zenoh-logs zenoh-status mira-perception mira-controls build-perception build-controls build-all clean-dual docker-build-perception docker-build-controls docker-build-all build-docker-container pool-live pool-bench csv-report pool-preflight pool-record pool-calib
 
 export FORCE_COLOR=1
 export RCUTILS_COLORIZED_OUTPUT=1
@@ -216,6 +216,80 @@ clean-dual:
 	else \
 		rm -rf build_perception install_perception log_perception build_controls install_controls log_controls; \
 	fi
+
+TAG       ?= pool
+MODEL     ?= /workspace/src/mira2_perception/models/weights/yolo11n.engine
+CALIB     ?=
+SVO       ?=
+CSV       ?=
+TRUE_DIST ?= 0
+
+# Live pool run: RGB+Depth split debug stream (:5000) + SVO2 flight log + CSV telemetry log
+pool-live:
+	@TS=$$(date +%Y%m%d_%H%M%S) && \
+	mkdir -p logs && \
+	docker compose up -d zenoh-controls zenoh-perception mira-perception && \
+	docker compose exec -it mira-perception /workspace/docker/entrypoint_perception.sh \
+		ros2 run mira2_perception zed_yolo_tracker \
+			--model $(MODEL) \
+			$(if $(CALIB),--calib $(CALIB),) \
+			--debug-view rgbd \
+			--depth-mode PERFORMANCE --fps 60 --stream-fps 15 \
+			--publish-odom \
+			--record /workspace/logs/$${TS}_$(TAG).svo2 \
+			--log-csv /workspace/logs/$${TS}_$(TAG).csv
+
+# Offline multi-depth-mode benchmark on a recorded .svo2 clip (runs on Orin, zero pool time!)
+pool-bench:
+	@test -n "$(SVO)" || (echo "Usage: make pool-bench SVO=logs/clip.svo2 [MODEL=...] [TRUE_DIST=2.0]" && exit 1)
+	docker compose up -d mira-perception
+	docker compose exec -it mira-perception /workspace/docker/entrypoint_perception.sh \
+		ros2 run mira2_perception svo_benchmark bench \
+			--svo /workspace/$(SVO) \
+			--model $(MODEL) \
+			$(if $(CALIB),--calib $(CALIB),) \
+			--true-dist $(TRUE_DIST) \
+			--out-json /workspace/$(SVO).bench.json
+
+# Instant flight-log report from any --log-csv file (runs natively on laptop OR Orin!)
+csv-report:
+	@test -n "$(CSV)" || (echo "Usage: make csv-report CSV=logs/run.csv [TRUE_DIST=2.0]" && exit 1)
+	python3 src/mira2_perception/scripts/svo_benchmark.py analyze-csv --csv $(CSV) --true-dist $(TRUE_DIST)
+
+COLS      ?= 9
+ROWS      ?= 6
+SQUARE_MM ?= 40.0
+RES       ?= HD720
+FPS       ?= 60
+DUR       ?= 0
+
+# Run BEFORE entering the water: verifies USB 3.0 (5000M), ZED settings volume, Zenoh bridges, and disk space
+pool-preflight:
+	@echo "=== 1. Disk Space (need >= 15 GB for pool session) ==="
+	@df -h /workspace 2>/dev/null || df -h .
+	@echo "=== 2. ZED 2i USB 3.0 Link Check (look for 5000M, NOT 480M) ==="
+	@lsusb -t | grep -iE "5000M|480M" || true
+	@lsusb | grep -i "2b03" || echo "WARNING: Stereolabs ZED (2b03) not detected on USB!"
+	@echo "=== 3. Zenoh Bridges & Persistent Containers ==="
+	@docker compose ps
+	@echo "=== 4. Cached ZED Factory Calib (offline pool check) ==="
+	@docker compose exec mira-perception ls -la /usr/local/zed/settings /usr/local/zed/resources || true
+
+# Zero-drop SVO2 recording (Calibration: make pool-record TAG=calib RES=HD1080 FPS=30)
+pool-record:
+	docker compose up -d zenoh-controls zenoh-perception mira-perception
+	docker compose exec -it mira-perception /workspace/docker/entrypoint_perception.sh \
+		ros2 run mira2_perception pool_record \
+		--tag $(TAG) --resolution $(RES) --fps $(FPS) --duration $(DUR) --disable-self-calib
+
+# Generate underwater OpenCV stereo YAML from a calibration .svo2
+pool-calib:
+	@test -n "$(SVO)" || (echo "Usage: make pool-calib SVO=logs/calib.svo2 [COLS=9] [ROWS=6] [SQUARE_MM=40.0]" && exit 1)
+	docker compose up -d mira-perception
+	docker compose exec -it mira-perception /workspace/docker/entrypoint_perception.sh \
+		ros2 run mira2_perception zed_calibrate_underwater \
+		--svo $(SVO) --cols $(COLS) --rows $(ROWS) --square-mm $(SQUARE_MM) \
+		--out /workspace/src/mira2_perception/config/zed_underwater.yml
 # Help target
 help:
 	$(info Available targets:)
